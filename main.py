@@ -1,5 +1,5 @@
 from typing import Optional
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel
 
 app = FastAPI(title="To-Do API", version="0.1.0")
@@ -13,6 +13,11 @@ tasks = [
 
 class TaskCreate(BaseModel):
     title: Optional[str] = None
+
+
+class TaskUpdate(BaseModel):
+    title: Optional[str] = None
+    done: Optional[bool] = None
 
 
 @app.get("/")
@@ -58,3 +63,28 @@ def create_task(payload: TaskCreate):
     new_task = {"id": next_id, "title": payload.title.strip(), "done": False}
     tasks.append(new_task)
     return new_task
+
+
+@app.put("/tasks/{task_id}")
+def update_task(task_id: int, payload: TaskUpdate):
+    if payload.title is None and payload.done is None:
+        raise HTTPException(status_code=400, detail="Provide at least one field to update: title or done")
+    if payload.title is not None and not payload.title.strip():
+        raise HTTPException(status_code=400, detail="Title cannot be empty")
+    for task in tasks:
+        if task["id"] == task_id:
+            if payload.title is not None:
+                task["title"] = payload.title.strip()
+            if payload.done is not None:
+                task["done"] = payload.done
+            return task
+    raise HTTPException(status_code=404, detail=f"Task with id {task_id} not found")
+
+
+@app.delete("/tasks/{task_id}", status_code=204)
+def delete_task(task_id: int):
+    for index, task in enumerate(tasks):
+        if task["id"] == task_id:
+            tasks.pop(index)
+            return Response(status_code=204)
+    raise HTTPException(status_code=404, detail=f"Task with id {task_id} not found")
